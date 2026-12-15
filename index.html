@@ -172,8 +172,12 @@
                             <input type="number" id="kakek" min="0" max="1" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
                         </div>
                         <div class="heir-input-card">
-                            <label class="block text-xs font-extrabold text-slate-600 mb-1">Nenek (Sahihah)</label>
-                            <input type="number" id="nenek" min="0" max="2" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">Nenek dr Ibu</label>
+                            <input type="number" id="nenekIbu" min="0" max="1" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
+                        </div>
+                        <div class="heir-input-card">
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">Nenek dr Ayah</label>
+                            <input type="number" id="nenekAyah" min="0" max="1" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
                         </div>
 
                         <!-- Furu' -->
@@ -377,7 +381,8 @@
                 ayah: parseInt(document.getElementById('ayah').value) || 0,
                 ibu: parseInt(document.getElementById('ibu').value) || 0,
                 kakek: parseInt(document.getElementById('kakek').value) || 0,
-                nenek: parseInt(document.getElementById('nenek').value) || 0,
+                nenekIbu: parseInt(document.getElementById('nenekIbu').value) || 0,
+                nenekAyah: parseInt(document.getElementById('nenekAyah').value) || 0,
                 anakLk: parseInt(document.getElementById('anakLk').value) || 0,
                 anakPr: parseInt(document.getElementById('anakPr').value) || 0,
                 cucuLk: parseInt(document.getElementById('cucuLk').value) || 0,
@@ -405,7 +410,10 @@
                 aw.kakek = 0; aw.sdrLk = 0; aw.sdrPr = 0; aw.sdrLkBapak = 0; aw.sdrPrBapak = 0; aw.sdrIbu = 0; 
                 aw.keponakanLk = 0; aw.paman = 0; aw.anakPaman = 0;
             }
-            if (aw.ibu > 0) aw.nenek = 0; 
+            if (aw.ibu > 0) { aw.nenekIbu = 0; aw.nenekAyah = 0; }
+            // Nenek dari ayah terhalang oleh ayah (nenek dari ibu tidak)
+            if (aw.ayah > 0) aw.nenekAyah = 0;
+            let jumlahNenek = aw.nenekIbu + aw.nenekAyah;
             if (hasFuruLk) { 
                 aw.sdrLk = 0; aw.sdrPr = 0; aw.sdrLkBapak = 0; aw.sdrPrBapak = 0; aw.sdrIbu = 0; 
                 aw.keponakanLk = 0; aw.paman = 0; aw.anakPaman = 0;
@@ -435,7 +443,7 @@
         
             // 1.5. DETEKSI MUSYTARAKAH (HIMARIYAH)
             let isMusytarakah = (gender === 'p' && aw.pasangan === 1 && !hasFuru && aw.ayah === 0 && aw.kakek === 0 &&
-                                 (aw.ibu > 0 || aw.nenek > 0) && aw.sdrIbu >= 2 && aw.sdrLk > 0);
+                                 (aw.ibu > 0 || jumlahNenek > 0) && aw.sdrIbu >= 2 && aw.sdrLk > 0);
         
             let sdrIbu_M = 0, sdrLk_M = 0, sdrPr_M = 0;
             if (isMusytarakah) {
@@ -459,7 +467,7 @@
                 }
             }
         
-            if (aw.nenek > 0 && aw.ibu === 0) saham['Nenek'] = { n: 1, d: 6, isAsabah: false, count: aw.nenek };
+            if (jumlahNenek > 0 && aw.ibu === 0) saham['Nenek'] = { n: 1, d: 6, isAsabah: false, count: jumlahNenek };
             if (aw.anakPr > 0 && aw.anakLk === 0) saham['Anak Perempuan'] = { n: aw.anakPr === 1 ? 1 : 2, d: aw.anakPr === 1 ? 2 : 3, isAsabah: false, count: aw.anakPr };
             
             if (aw.cucuPr > 0 && aw.cucuLk === 0) {
@@ -482,8 +490,25 @@
             // =================================================================
             let hasIkhwah = (aw.sdrLk > 0 || aw.sdrPr > 0 || aw.sdrLkBapak > 0 || aw.sdrPrBapak > 0);
             let kakekJaddWaIkhwah = (aw.kakek > 0 && aw.ayah === 0 && !hasFuruLk && hasIkhwah);
+            // Masalah Akdariyah: suami + ibu + kakek + tepat 1 saudara perempuan (kandung/sebapak).
+            // Menurut mazhab Syafi'i (mengikuti Zaid bin Tsabit): asal masalah 27,
+            // suami 9, ibu 6, kakek 8, saudara perempuan 4 (bagian kakek & saudari digabung lalu 2:1).
+            let isAkdariyah = (kakekJaddWaIkhwah && !hasFuru && gender === 'p' && aw.pasangan === 1 && aw.ibu === 1 &&
+                aw.nenekIbu === 0 && aw.nenekAyah === 0 &&
+                (aw.sdrPr + aw.sdrPrBapak === 1) && aw.sdrLk === 0 && aw.sdrLkBapak === 0 && aw.sdrIbu === 0 &&
+                aw.keponakanLk === 0 && aw.paman === 0 && aw.anakPaman === 0 && aw.mutiq === 0);
         
-            if (kakekJaddWaIkhwah) {
+            if (isAkdariyah) {
+                saham = {};
+                saham['Suami'] = { n: 9, d: 27, isAsabah: false, count: 1 };
+                saham['Ibu'] = { n: 6, d: 27, isAsabah: false, count: 1 };
+                saham['Kakek (Akdariyah)'] = { n: 8, d: 27, isAsabah: false, count: 1 };
+                if (aw.sdrPr > 0) {
+                    saham["Sdr Pr Kandung (Akdariyah)"] = { n: 4, d: 27, isAsabah: false, isExactAsabah: true, lk: 0, pr: aw.sdrPr, count: aw.sdrPr };
+                } else {
+                    saham["Sdr Pr Sebapak (Akdariyah)"] = { n: 4, d: 27, isAsabah: false, isExactAsabah: true, lk: 0, pr: aw.sdrPrBapak, count: aw.sdrPrBapak };
+                }
+            } else if (kakekJaddWaIkhwah) {
                 let sumF = [0, 1];
                 let ashabulFurudhKeys = ['Suami', 'Istri', 'Ibu', 'Ibu (Gharawain)', 'Nenek', 'Anak Perempuan', 'Cucu Perempuan', 'Cucu Perempuan (Takmilah)'];
                 for (let k of ashabulFurudhKeys) {
@@ -640,6 +665,9 @@
             }
         
             let statusText = "Normal";
+            if (isAkdariyah) {
+                statusText = "Masalah Akdariyah: bagian kakek dan saudara perempuan digabung lalu dibagi 2:1 (asal masalah 27)";
+            }
             let sisaSaham = asalMasalah - totalPembilang;
         
             // 5. LOGIKA 'AUL & RAD
@@ -663,7 +691,7 @@
             
                 if (pembilangTanpaPasangan > 0) {
                     if (pembilangPasangan > 0) {
-                        statusText = `Terdapat Rad: Sisa harta dikembalikan proporsional kepada ahli waris (kecuali Suami/Istri)`;
+                        statusText = `Terdapat Rad (fatwa muta'akhkhirin Syafi'iyyah): sisa harta dikembalikan proporsional kepada ashabul furudh selain Suami/Istri`;
                         // Bagian pasangan tetap sesuai fardh-nya; sisa harta (1 - bagian pasangan)
                         // dibagikan proporsional ke ahli waris lain sesuai fardh masing-masing.
                         let porsiPasangan = simplifyF(pembilangPasangan, asalMasalah);
@@ -686,13 +714,13 @@
                         }
                         asalMasalah = asalBaru;
                     } else {
-                        statusText = `Terdapat Rad: Sisa harta dikembalikan proporsional ke seluruh ahli waris`;
+                        statusText = `Terdapat Rad (fatwa muta'akhkhirin Syafi'iyyah): sisa harta dikembalikan proporsional ke seluruh ashabul furudh`;
                         asalMasalah = totalPembilang; // Ini VALID karena tidak ada pasangan
                     }
                     sisaSaham = 0;
                 } else {
                     // Jika pembilangTanpaPasangan === 0 (Artinya HANYA ada Suami/Istri)
-                    statusText = `Sisa harta diserahkan ke Baitul Mal atau Dzawil Arham, tidak di-Rad-kan kepada Pasangan.`;
+                    statusText = `Tidak ada ashabul furudh nasabiyah: sisa harta untuk dzawil arham (fatwa muta'akhkhirin) atau baitul mal (mu'tamad Minhaj), tidak diraddkan kepada pasangan.`;
                     // Asal masalah tetap, sisa saham (asalMasalah - totalPembilang) diberikan ke Baitul Mal/Dzawil Arham
                 }
             }
