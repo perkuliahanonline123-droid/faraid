@@ -172,8 +172,12 @@
                             <input type="number" id="kakek" min="0" max="1" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
                         </div>
                         <div class="heir-input-card">
-                            <label class="block text-xs font-extrabold text-slate-600 mb-1">Nenek (Sahihah)</label>
-                            <input type="number" id="nenek" min="0" max="2" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">Nenek dr Ibu</label>
+                            <input type="number" id="nenekIbu" min="0" max="1" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
+                        </div>
+                        <div class="heir-input-card">
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">Nenek dr Ayah</label>
+                            <input type="number" id="nenekAyah" min="0" max="1" value="0" class="w-full p-1 bg-transparent text-base font-extrabold text-slate-800 outline-none">
                         </div>
 
                         <!-- Furu' -->
@@ -363,6 +367,8 @@
         function addF(a, b) { return simplifyF(a[0] * b[1] + b[0] * a[1], a[1] * b[1]); }
         function subF(a, b) { return simplifyF(a[0] * b[1] - b[0] * a[1], a[1] * b[1]); }
         function mulF(a, b) { return simplifyF(a[0] * b[0], a[1] * b[1]); }
+        // Helper format Rupiah (dibulatkan ke satuan rupiah terdekat)
+        function formatRp(n) { return Math.round(n).toLocaleString('id-ID'); }
         
         // Fungsi Utama
         function hitungFaraid() {
@@ -375,7 +381,8 @@
                 ayah: parseInt(document.getElementById('ayah').value) || 0,
                 ibu: parseInt(document.getElementById('ibu').value) || 0,
                 kakek: parseInt(document.getElementById('kakek').value) || 0,
-                nenek: parseInt(document.getElementById('nenek').value) || 0,
+                nenekIbu: parseInt(document.getElementById('nenekIbu').value) || 0,
+                nenekAyah: parseInt(document.getElementById('nenekAyah').value) || 0,
                 anakLk: parseInt(document.getElementById('anakLk').value) || 0,
                 anakPr: parseInt(document.getElementById('anakPr').value) || 0,
                 cucuLk: parseInt(document.getElementById('cucuLk').value) || 0,
@@ -403,7 +410,10 @@
                 aw.kakek = 0; aw.sdrLk = 0; aw.sdrPr = 0; aw.sdrLkBapak = 0; aw.sdrPrBapak = 0; aw.sdrIbu = 0; 
                 aw.keponakanLk = 0; aw.paman = 0; aw.anakPaman = 0;
             }
-            if (aw.ibu > 0) aw.nenek = 0; 
+            if (aw.ibu > 0) { aw.nenekIbu = 0; aw.nenekAyah = 0; }
+            // Nenek dari ayah terhalang oleh ayah (nenek dari ibu tidak)
+            if (aw.ayah > 0) aw.nenekAyah = 0;
+            let jumlahNenek = aw.nenekIbu + aw.nenekAyah;
             if (hasFuruLk) { 
                 aw.sdrLk = 0; aw.sdrPr = 0; aw.sdrLkBapak = 0; aw.sdrPrBapak = 0; aw.sdrIbu = 0; 
                 aw.keponakanLk = 0; aw.paman = 0; aw.anakPaman = 0;
@@ -433,7 +443,7 @@
         
             // 1.5. DETEKSI MUSYTARAKAH (HIMARIYAH)
             let isMusytarakah = (gender === 'p' && aw.pasangan === 1 && !hasFuru && aw.ayah === 0 && aw.kakek === 0 &&
-                                 (aw.ibu > 0 || aw.nenek > 0) && aw.sdrIbu >= 2 && aw.sdrLk > 0);
+                                 (aw.ibu > 0 || jumlahNenek > 0) && aw.sdrIbu >= 2 && aw.sdrLk > 0);
         
             let sdrIbu_M = 0, sdrLk_M = 0, sdrPr_M = 0;
             if (isMusytarakah) {
@@ -457,7 +467,7 @@
                 }
             }
         
-            if (aw.nenek > 0 && aw.ibu === 0) saham['Nenek'] = { n: 1, d: 6, isAsabah: false, count: aw.nenek };
+            if (jumlahNenek > 0 && aw.ibu === 0) saham['Nenek'] = { n: 1, d: 6, isAsabah: false, count: jumlahNenek };
             if (aw.anakPr > 0 && aw.anakLk === 0) saham['Anak Perempuan'] = { n: aw.anakPr === 1 ? 1 : 2, d: aw.anakPr === 1 ? 2 : 3, isAsabah: false, count: aw.anakPr };
             
             if (aw.cucuPr > 0 && aw.cucuLk === 0) {
@@ -480,8 +490,25 @@
             // =================================================================
             let hasIkhwah = (aw.sdrLk > 0 || aw.sdrPr > 0 || aw.sdrLkBapak > 0 || aw.sdrPrBapak > 0);
             let kakekJaddWaIkhwah = (aw.kakek > 0 && aw.ayah === 0 && !hasFuruLk && hasIkhwah);
+            // Masalah Akdariyah: suami + ibu + kakek + tepat 1 saudara perempuan (kandung/sebapak).
+            // Menurut mazhab Syafi'i (mengikuti Zaid bin Tsabit): asal masalah 27,
+            // suami 9, ibu 6, kakek 8, saudara perempuan 4 (bagian kakek & saudari digabung lalu 2:1).
+            let isAkdariyah = (kakekJaddWaIkhwah && !hasFuru && gender === 'p' && aw.pasangan === 1 && aw.ibu === 1 &&
+                aw.nenekIbu === 0 && aw.nenekAyah === 0 &&
+                (aw.sdrPr + aw.sdrPrBapak === 1) && aw.sdrLk === 0 && aw.sdrLkBapak === 0 && aw.sdrIbu === 0 &&
+                aw.keponakanLk === 0 && aw.paman === 0 && aw.anakPaman === 0 && aw.mutiq === 0);
         
-            if (kakekJaddWaIkhwah) {
+            if (isAkdariyah) {
+                saham = {};
+                saham['Suami'] = { n: 9, d: 27, isAsabah: false, count: 1 };
+                saham['Ibu'] = { n: 6, d: 27, isAsabah: false, count: 1 };
+                saham['Kakek (Akdariyah)'] = { n: 8, d: 27, isAsabah: false, count: 1 };
+                if (aw.sdrPr > 0) {
+                    saham["Sdr Pr Kandung (Akdariyah)"] = { n: 4, d: 27, isAsabah: false, isExactAsabah: true, lk: 0, pr: aw.sdrPr, count: aw.sdrPr };
+                } else {
+                    saham["Sdr Pr Sebapak (Akdariyah)"] = { n: 4, d: 27, isAsabah: false, isExactAsabah: true, lk: 0, pr: aw.sdrPrBapak, count: aw.sdrPrBapak };
+                }
+            } else if (kakekJaddWaIkhwah) {
                 let sumF = [0, 1];
                 let ashabulFurudhKeys = ['Suami', 'Istri', 'Ibu', 'Ibu (Gharawain)', 'Nenek', 'Anak Perempuan', 'Cucu Perempuan', 'Cucu Perempuan (Takmilah)'];
                 for (let k of ashabulFurudhKeys) {
@@ -638,6 +665,9 @@
             }
         
             let statusText = "Normal";
+            if (isAkdariyah) {
+                statusText = "Masalah Akdariyah: bagian kakek dan saudara perempuan digabung lalu dibagi 2:1 (asal masalah 27)";
+            }
             let sisaSaham = asalMasalah - totalPembilang;
         
             // 5. LOGIKA 'AUL & RAD
@@ -647,32 +677,50 @@
                 sisaSaham = 0;
             } else if (totalPembilang < asalMasalah && !asabahPihak) {
                 let pembilangTanpaPasangan = 0;
-                let adaPasangan = false;
+                let pembilangPasangan = 0;
+                let keyPasangan = null;
             
                 for (let key in furudhData) {
                     if (key === 'Suami' || key === 'Istri') {
-                        adaPasangan = true;
+                        pembilangPasangan += furudhData[key];
+                        keyPasangan = key;
                     } else {
                         pembilangTanpaPasangan += furudhData[key];
                     }
                 }
             
                 if (pembilangTanpaPasangan > 0) {
-                    if (adaPasangan) {
-                        statusText = `Terdapat Rad: Sisa harta dikembalikan proporsional kepada ahli waris (kecuali Suami/Istri)`;
-                        // CATATAN MATEMATIS: 
-                        // Jangan langsung "asalMasalah = totalPembilang" di sini, 
-                        // karena porsi pasangan akan ikut membesar.
-                        // Secara algoritmik, Anda harus memisahkan porsi pasangan tetap sesuai fardh-nya,
-                        // dan sisa hartanya baru dibagikan proporsional ke ahli waris lain.
-                        // asalMasalah = ... (membutuhkan fungsi perhitungan Rad khusus / Masalah Zaujiyah)
+                    if (pembilangPasangan > 0) {
+                        statusText = `Terdapat Rad (fatwa muta'akhkhirin Syafi'iyyah): sisa harta dikembalikan proporsional kepada ashabul furudh selain Suami/Istri`;
+                        // Bagian pasangan tetap sesuai fardh-nya; sisa harta (1 - bagian pasangan)
+                        // dibagikan proporsional ke ahli waris lain sesuai fardh masing-masing.
+                        let porsiPasangan = simplifyF(pembilangPasangan, asalMasalah);
+                        let sisaF = subF([1, 1], porsiPasangan);
+                        let porsiBaru = {};
+                        let penyebutBaru = [porsiPasangan[1]];
+                        porsiBaru[keyPasangan] = porsiPasangan;
+            
+                        for (let key in furudhData) {
+                            if (key === keyPasangan || furudhData[key] <= 0) continue;
+                            let proporsi = simplifyF(furudhData[key], pembilangTanpaPasangan);
+                            let bagian = mulF(proporsi, sisaF);
+                            porsiBaru[key] = bagian;
+                            penyebutBaru.push(bagian[1]);
+                        }
+            
+                        let asalBaru = arrayLcm(penyebutBaru);
+                        for (let key in porsiBaru) {
+                            furudhData[key] = (asalBaru / porsiBaru[key][1]) * porsiBaru[key][0];
+                        }
+                        asalMasalah = asalBaru;
                     } else {
-                        statusText = `Terdapat Rad: Sisa harta dikembalikan proporsional ke seluruh ahli waris`;
+                        statusText = `Terdapat Rad (fatwa muta'akhkhirin Syafi'iyyah): sisa harta dikembalikan proporsional ke seluruh ashabul furudh`;
                         asalMasalah = totalPembilang; // Ini VALID karena tidak ada pasangan
                     }
+                    sisaSaham = 0;
                 } else {
                     // Jika pembilangTanpaPasangan === 0 (Artinya HANYA ada Suami/Istri)
-                    statusText = `Sisa harta diserahkan ke Baitul Mal atau Dzawil Arham, tidak di-Rad-kan kepada Pasangan.`;
+                    statusText = `Tidak ada ashabul furudh nasabiyah: sisa harta untuk dzawil arham (fatwa muta'akhkhirin) atau baitul mal (mu'tamad Minhaj), tidak diraddkan kepada pasangan.`;
                     // Asal masalah tetap, sisa saham (asalMasalah - totalPembilang) diberikan ke Baitul Mal/Dzawil Arham
                 }
             }
@@ -713,7 +761,7 @@
                 if (saham[key]?.isMusytarakahGroup) {
                     let count = saham[key].count;
                     let totalUang = porsi * nilaiPerSaham;
-                    detilUang = `<div>${count} Orang Dibagi Rata: <span class="font-extrabold text-emerald-700">Rp ${totalUang.toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(totalUang/count).toLocaleString('id-ID')}/org)</span></div>
+                    detilUang = `<div>${count} Orang Dibagi Rata: <span class="font-extrabold text-emerald-700">Rp ${formatRp(totalUang)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(totalUang/count)}/org)</span></div>
                                  <div class="text-[11px] text-slate-500 mt-1 leading-normal">Gabungan: ${saham[key].sdrIbu} Sdr Seibu, ${saham[key].sdrLk} Sdr Lk Kandung, ${saham[key].sdrPr} Sdr Pr Kandung. Bagian Laki-laki dan Perempuan sama besar (1:1).</div>`;
                 } 
                 // Menggunakan properti isExactAsabah agar logika pembagian 2:1 tetap berjalan pada Zaidiyyah/Mu'addah
@@ -723,19 +771,20 @@
                     let uangPerKepala = (porsi * nilaiPerSaham) / totalKepala;
                     
                     if (d.pr !== undefined) {
-                        if (d.lk > 0) detilUang += `<div>Pria (${d.lk} org): <span class="font-extrabold text-emerald-700">Rp ${(uangPerKepala * 2 * d.lk).toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(uangPerKepala * 2).toLocaleString('id-ID')}/org)</span></div>`;
-                        if (d.pr > 0) detilUang += `<div>Wanita (${d.pr} org): <span class="font-extrabold text-emerald-700">Rp ${(uangPerKepala * d.pr).toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${uangPerKepala.toLocaleString('id-ID')}/org)</span></div>`;
+                        if (d.lk > 0) detilUang += `<div>Pria (${d.lk} org): <span class="font-extrabold text-emerald-700">Rp ${formatRp(uangPerKepala * 2 * d.lk)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(uangPerKepala * 2)}/org)</span></div>`;
+                        if (d.pr > 0) detilUang += `<div>Wanita (${d.pr} org): <span class="font-extrabold text-emerald-700">Rp ${formatRp(uangPerKepala * d.pr)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(uangPerKepala)}/org)</span></div>`;
                     } else {
-                        detilUang += `<div>${d.lk} Orang: <span class="font-extrabold text-emerald-700">Rp ${(porsi * nilaiPerSaham).toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(porsi * nilaiPerSaham / d.lk).toLocaleString('id-ID')}/org)</span></div>`;
+                        detilUang += `<div>${d.lk} Orang: <span class="font-extrabold text-emerald-700">Rp ${formatRp(porsi * nilaiPerSaham)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(porsi * nilaiPerSaham / d.lk)}/org)</span></div>`;
                     }
                 } else if (key === 'Saudara Seibu') {
                     let count = saham[key].count;
                     let totalUang = porsi * nilaiPerSaham;
-                    detilUang = `<div>${count} Orang Dibagi Rata (Lk/Pr): <span class="font-extrabold text-emerald-700">Rp ${totalUang.toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(totalUang/count).toLocaleString('id-ID')}/org)</span></div>`;
+                    detilUang = `<div>${count} Orang Dibagi Rata (Lk/Pr): <span class="font-extrabold text-emerald-700">Rp ${formatRp(totalUang)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(totalUang/count)}/org)</span></div>`;
                 } else {
                     let count = saham[key]?.count || 1;
                     let totalUang = porsi * nilaiPerSaham;
-                    detilUang = `<div>${count > 1 ? count + ' Orang' : '1 Orang'}: <span class="font-extrabold text-emerald-700">Rp ${totalUang.toLocaleString('id-ID')}</span> ${count > 1 ? '<span class="text-xs text-slate-500">(Masing-masing: Rp ' + (totalUang/count).toLocaleString('id-ID') + ')' : ''}</span></div>`;
+                    let rincianOrang = count > 1 ? ` <span class="text-xs text-slate-500">(Masing-masing: Rp ${formatRp(totalUang/count)})</span>` : '';
+                    detilUang = `<div>${count > 1 ? count + ' Orang' : '1 Orang'}: <span class="font-extrabold text-emerald-700">Rp ${formatRp(totalUang)}</span>${rincianOrang}</div>`;
                 }
         
                 hasilHTML += `
@@ -761,10 +810,13 @@
                 </div>
                 <div class="flex justify-between items-center">
                     <span class="text-slate-400">Nilai 1 Saham:</span>
-                    <span class="font-bold text-amber-300 text-base">Rp ${Math.floor(nilaiPerSaham).toLocaleString('id-ID')}</span>
+                    <span class="font-bold text-amber-300 text-base">Rp ${formatRp(nilaiPerSaham)}</span>
                 </div>
             `;
         }
     </script>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
