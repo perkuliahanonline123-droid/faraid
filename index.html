@@ -363,6 +363,8 @@
         function addF(a, b) { return simplifyF(a[0] * b[1] + b[0] * a[1], a[1] * b[1]); }
         function subF(a, b) { return simplifyF(a[0] * b[1] - b[0] * a[1], a[1] * b[1]); }
         function mulF(a, b) { return simplifyF(a[0] * b[0], a[1] * b[1]); }
+        // Helper format Rupiah (dibulatkan ke satuan rupiah terdekat)
+        function formatRp(n) { return Math.round(n).toLocaleString('id-ID'); }
         
         // Fungsi Utama
         function hitungFaraid() {
@@ -647,29 +649,47 @@
                 sisaSaham = 0;
             } else if (totalPembilang < asalMasalah && !asabahPihak) {
                 let pembilangTanpaPasangan = 0;
-                let adaPasangan = false;
+                let pembilangPasangan = 0;
+                let keyPasangan = null;
             
                 for (let key in furudhData) {
                     if (key === 'Suami' || key === 'Istri') {
-                        adaPasangan = true;
+                        pembilangPasangan += furudhData[key];
+                        keyPasangan = key;
                     } else {
                         pembilangTanpaPasangan += furudhData[key];
                     }
                 }
             
                 if (pembilangTanpaPasangan > 0) {
-                    if (adaPasangan) {
+                    if (pembilangPasangan > 0) {
                         statusText = `Terdapat Rad: Sisa harta dikembalikan proporsional kepada ahli waris (kecuali Suami/Istri)`;
-                        // CATATAN MATEMATIS: 
-                        // Jangan langsung "asalMasalah = totalPembilang" di sini, 
-                        // karena porsi pasangan akan ikut membesar.
-                        // Secara algoritmik, Anda harus memisahkan porsi pasangan tetap sesuai fardh-nya,
-                        // dan sisa hartanya baru dibagikan proporsional ke ahli waris lain.
-                        // asalMasalah = ... (membutuhkan fungsi perhitungan Rad khusus / Masalah Zaujiyah)
+                        // Bagian pasangan tetap sesuai fardh-nya; sisa harta (1 - bagian pasangan)
+                        // dibagikan proporsional ke ahli waris lain sesuai fardh masing-masing.
+                        let porsiPasangan = simplifyF(pembilangPasangan, asalMasalah);
+                        let sisaF = subF([1, 1], porsiPasangan);
+                        let porsiBaru = {};
+                        let penyebutBaru = [porsiPasangan[1]];
+                        porsiBaru[keyPasangan] = porsiPasangan;
+            
+                        for (let key in furudhData) {
+                            if (key === keyPasangan || furudhData[key] <= 0) continue;
+                            let proporsi = simplifyF(furudhData[key], pembilangTanpaPasangan);
+                            let bagian = mulF(proporsi, sisaF);
+                            porsiBaru[key] = bagian;
+                            penyebutBaru.push(bagian[1]);
+                        }
+            
+                        let asalBaru = arrayLcm(penyebutBaru);
+                        for (let key in porsiBaru) {
+                            furudhData[key] = (asalBaru / porsiBaru[key][1]) * porsiBaru[key][0];
+                        }
+                        asalMasalah = asalBaru;
                     } else {
                         statusText = `Terdapat Rad: Sisa harta dikembalikan proporsional ke seluruh ahli waris`;
                         asalMasalah = totalPembilang; // Ini VALID karena tidak ada pasangan
                     }
+                    sisaSaham = 0;
                 } else {
                     // Jika pembilangTanpaPasangan === 0 (Artinya HANYA ada Suami/Istri)
                     statusText = `Sisa harta diserahkan ke Baitul Mal atau Dzawil Arham, tidak di-Rad-kan kepada Pasangan.`;
@@ -713,7 +733,7 @@
                 if (saham[key]?.isMusytarakahGroup) {
                     let count = saham[key].count;
                     let totalUang = porsi * nilaiPerSaham;
-                    detilUang = `<div>${count} Orang Dibagi Rata: <span class="font-extrabold text-emerald-700">Rp ${totalUang.toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(totalUang/count).toLocaleString('id-ID')}/org)</span></div>
+                    detilUang = `<div>${count} Orang Dibagi Rata: <span class="font-extrabold text-emerald-700">Rp ${formatRp(totalUang)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(totalUang/count)}/org)</span></div>
                                  <div class="text-[11px] text-slate-500 mt-1 leading-normal">Gabungan: ${saham[key].sdrIbu} Sdr Seibu, ${saham[key].sdrLk} Sdr Lk Kandung, ${saham[key].sdrPr} Sdr Pr Kandung. Bagian Laki-laki dan Perempuan sama besar (1:1).</div>`;
                 } 
                 // Menggunakan properti isExactAsabah agar logika pembagian 2:1 tetap berjalan pada Zaidiyyah/Mu'addah
@@ -723,19 +743,20 @@
                     let uangPerKepala = (porsi * nilaiPerSaham) / totalKepala;
                     
                     if (d.pr !== undefined) {
-                        if (d.lk > 0) detilUang += `<div>Pria (${d.lk} org): <span class="font-extrabold text-emerald-700">Rp ${(uangPerKepala * 2 * d.lk).toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(uangPerKepala * 2).toLocaleString('id-ID')}/org)</span></div>`;
-                        if (d.pr > 0) detilUang += `<div>Wanita (${d.pr} org): <span class="font-extrabold text-emerald-700">Rp ${(uangPerKepala * d.pr).toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${uangPerKepala.toLocaleString('id-ID')}/org)</span></div>`;
+                        if (d.lk > 0) detilUang += `<div>Pria (${d.lk} org): <span class="font-extrabold text-emerald-700">Rp ${formatRp(uangPerKepala * 2 * d.lk)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(uangPerKepala * 2)}/org)</span></div>`;
+                        if (d.pr > 0) detilUang += `<div>Wanita (${d.pr} org): <span class="font-extrabold text-emerald-700">Rp ${formatRp(uangPerKepala * d.pr)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(uangPerKepala)}/org)</span></div>`;
                     } else {
-                        detilUang += `<div>${d.lk} Orang: <span class="font-extrabold text-emerald-700">Rp ${(porsi * nilaiPerSaham).toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(porsi * nilaiPerSaham / d.lk).toLocaleString('id-ID')}/org)</span></div>`;
+                        detilUang += `<div>${d.lk} Orang: <span class="font-extrabold text-emerald-700">Rp ${formatRp(porsi * nilaiPerSaham)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(porsi * nilaiPerSaham / d.lk)}/org)</span></div>`;
                     }
                 } else if (key === 'Saudara Seibu') {
                     let count = saham[key].count;
                     let totalUang = porsi * nilaiPerSaham;
-                    detilUang = `<div>${count} Orang Dibagi Rata (Lk/Pr): <span class="font-extrabold text-emerald-700">Rp ${totalUang.toLocaleString('id-ID')}</span> <span class="text-xs text-slate-500">(Rp ${(totalUang/count).toLocaleString('id-ID')}/org)</span></div>`;
+                    detilUang = `<div>${count} Orang Dibagi Rata (Lk/Pr): <span class="font-extrabold text-emerald-700">Rp ${formatRp(totalUang)}</span> <span class="text-xs text-slate-500">(Rp ${formatRp(totalUang/count)}/org)</span></div>`;
                 } else {
                     let count = saham[key]?.count || 1;
                     let totalUang = porsi * nilaiPerSaham;
-                    detilUang = `<div>${count > 1 ? count + ' Orang' : '1 Orang'}: <span class="font-extrabold text-emerald-700">Rp ${totalUang.toLocaleString('id-ID')}</span> ${count > 1 ? '<span class="text-xs text-slate-500">(Masing-masing: Rp ' + (totalUang/count).toLocaleString('id-ID') + ')' : ''}</span></div>`;
+                    let rincianOrang = count > 1 ? ` <span class="text-xs text-slate-500">(Masing-masing: Rp ${formatRp(totalUang/count)})</span>` : '';
+                    detilUang = `<div>${count > 1 ? count + ' Orang' : '1 Orang'}: <span class="font-extrabold text-emerald-700">Rp ${formatRp(totalUang)}</span>${rincianOrang}</div>`;
                 }
         
                 hasilHTML += `
@@ -761,10 +782,13 @@
                 </div>
                 <div class="flex justify-between items-center">
                     <span class="text-slate-400">Nilai 1 Saham:</span>
-                    <span class="font-bold text-amber-300 text-base">Rp ${Math.floor(nilaiPerSaham).toLocaleString('id-ID')}</span>
+                    <span class="font-bold text-amber-300 text-base">Rp ${formatRp(nilaiPerSaham)}</span>
                 </div>
             `;
         }
     </script>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
