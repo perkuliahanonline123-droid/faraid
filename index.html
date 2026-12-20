@@ -774,12 +774,12 @@
     (function () {
         var el = document.getElementById('pengunjungCount');
         if (!el) return;
-        var CACHE_KEY = 'faraid_pengunjung_v1';
+        var CACHE_KEY = 'hitungwaris_pengunjung_v1';
         try {
             var cached = localStorage.getItem(CACHE_KEY);
             if (cached) el.textContent = Number(cached).toLocaleString('id-ID');
         } catch (e) {}
-        fetch('https://abacus.jasoncameron.dev/hit/faraid-delta.vercel.app/pengunjung', { cache: 'no-store' })
+        fetch('https://abacus.jasoncameron.dev/hit/hitungwaris.vercel.app/pengunjung', { cache: 'no-store' })
             .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
             .then(function (d) {
                 if (d && typeof d.value === 'number') {
