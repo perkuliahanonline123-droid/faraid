@@ -332,6 +332,10 @@
                     <span class="block text-xs text-slate-400 font-semibold mt-1">
                         Muhammad Syafiul Umam
                     </span>
+                    <div id="pengunjungBadge" aria-label="Jumlah pengunjung" style="display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:8px;white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:.02em;opacity:.8;">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span id="pengunjungCount">…</span> pengunjung
+                    </div>
                 </div>
                 
     <script>
@@ -765,6 +769,28 @@
                 </div>
             `;
         }
+    </script>
+    <script>
+    (function () {
+        var el = document.getElementById('pengunjungCount');
+        if (!el) return;
+        var CACHE_KEY = 'faraid_pengunjung_v1';
+        try {
+            var cached = localStorage.getItem(CACHE_KEY);
+            if (cached) el.textContent = Number(cached).toLocaleString('id-ID');
+        } catch (e) {}
+        fetch('https://abacus.jasoncameron.dev/hit/faraid-delta.vercel.app/pengunjung', { cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+            .then(function (d) {
+                if (d && typeof d.value === 'number') {
+                    el.textContent = d.value.toLocaleString('id-ID');
+                    try { localStorage.setItem(CACHE_KEY, String(d.value)); } catch (e) {}
+                }
+            })
+            .catch(function () {
+                if (!el.textContent || el.textContent === '…') el.textContent = '—';
+            });
+    })();
     </script>
 </body>
 </html>
